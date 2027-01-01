@@ -1,0 +1,5 @@
+import { NextResponse } from 'next/server';
+import { authorizedAdminOrSession, db } from '@/lib/server';
+export const runtime='nodejs';
+export async function GET(req:Request){ if(!authorizedAdminOrSession(req)) return NextResponse.json({error:'Admin key tidak valid'},{status:401}); const rows=await db<any[]>('wifi_agents?select=agent_id,name,platform,approved,online,created_at,updated_at&order=created_at.desc'); return NextResponse.json({agents:rows}); }
+export async function PATCH(req:Request){ if(!authorizedAdminOrSession(req)) return NextResponse.json({error:'Admin key tidak valid'},{status:401}); let b:any;try{b=await req.json()}catch{return NextResponse.json({error:'JSON tidak valid'},{status:400})}; if(typeof b.agentId!=='string'||typeof b.approved!=='boolean')return NextResponse.json({error:'Payload tidak valid'},{status:400}); await db(`wifi_agents?agent_id=eq.${encodeURIComponent(b.agentId)}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({approved:b.approved,updated_at:new Date().toISOString()})}); return NextResponse.json({ok:true}); }
