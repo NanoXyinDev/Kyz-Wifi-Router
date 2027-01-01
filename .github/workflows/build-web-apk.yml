@@ -1,0 +1,153 @@
+name: Build Web APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      appName:
+        description: "Nama aplikasi Android"
+        required: true
+        default: "KYZ WiFi Manager"
+        type: string
+      packageId:
+        description: "Android application ID"
+        required: true
+        default: "com.kyz.wifimanager"
+        type: string
+      websiteUrl:
+        description: "URL website HTTPS yang akan dibuka di APK"
+        required: true
+        default: "https://kyz-wifi-router.vercel.app"
+        type: string
+      versionName:
+        description: "Versi aplikasi"
+        required: true
+        default: "1.0.0"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-web-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Android WebView APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate inputs
+        shell: bash
+        env:
+          APP_NAME: ${{ inputs.appName }}
+          PACKAGE_ID: ${{ inputs.packageId }}
+          WEBSITE_URL: ${{ inputs.websiteUrl }}
+          VERSION_NAME: ${{ inputs.versionName }}
+        run: |
+          set -euo pipefail
+          [[ "$PACKAGE_ID" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]] || {
+            echo "Invalid Android package ID: $PACKAGE_ID"
+            exit 1
+          }
+          [[ "$WEBSITE_URL" =~ ^https://[^[:space:]]+$ ]] || {
+            echo "Website URL must use HTTPS."
+            exit 1
+          }
+          [[ -n "$APP_NAME" && -n "$VERSION_NAME" ]] || {
+            echo "App name and version are required."
+            exit 1
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Capacitor WebView project
+        shell: bash
+        env:
+          APP_NAME: ${{ inputs.appName }}
+          PACKAGE_ID: ${{ inputs.packageId }}
+          WEBSITE_URL: ${{ inputs.websiteUrl }}
+          VERSION_NAME: ${{ inputs.versionName }}
+        run: |
+          set -euo pipefail
+          mkdir web-apk
+          cd web-apk
+          npm init -y
+          npm install @capacitor/core @capacitor/android
+          npm install --save-dev @capacitor/cli
+          mkdir www
+          cat > www/index.html <<'HTML'
+          <!doctype html>
+          <html lang="id">
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>KYZ WiFi Manager</title>
+            </head>
+            <body>
+              <p>Memuat KYZ WiFi Manager…</p>
+            </body>
+          </html>
+          HTML
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = {
+            appId: process.env.PACKAGE_ID,
+            appName: process.env.APP_NAME,
+            webDir: 'www',
+            server: {
+              url: process.env.WEBSITE_URL,
+              cleartext: false
+            }
+          };
+          fs.writeFileSync('capacitor.config.json', JSON.stringify(config, null, 2));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          pkg.name = 'kyz-web-apk';
+          pkg.version = process.env.VERSION_NAME;
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+          NODE
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd web-apk/android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/output/kyz-wifi-manager.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyz-wifi-manager-apk
+          path: output/kyz-wifi-manager.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v${{ inputs.versionName }}
+          name: KYZ WiFi Manager APK v${{ inputs.versionName }}
+          files: output/kyz-wifi-manager.apk
+          fail_on_unmatched_files: true
+          make_latest: true
