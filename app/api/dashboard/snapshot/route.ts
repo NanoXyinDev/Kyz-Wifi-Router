@@ -75,7 +75,8 @@ export async function GET(req: Request) {
     const approvedOnlineAgentIds = new Set(agentList.filter((agent) => agent.online).map((agent) => agent.agent_id));
     const latestState = agentStates
       .filter((state) => approvedOnlineAgentIds.has(state.agent_id))
-      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0] ?? null;
+      .sort((a, b) => Number(b.router_status === 'connected') - Number(a.router_status === 'connected')
+        || Date.parse(b.updated_at) - Date.parse(a.updated_at))[0] ?? null;
     const latestAgentConnected = latestState !== null;
     const routerOnline = latestAgentConnected && latestState?.router_status === 'connected';
 
