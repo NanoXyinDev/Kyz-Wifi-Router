@@ -462,6 +462,15 @@ export default function Home() {
     }
   }
 
+  async function copyConnectLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/connect?code=${pairCode}`);
+      setAgentNotice('Link connect berhasil disalin. Kirim ke device yang mau dihubungkan.');
+    } catch {
+      setAgentNotice('Browser menolak akses clipboard. Buka /connect di device lalu ketik kodenya.');
+    }
+  }
+
   if (authChecking) {
     return <main className="authShell"><div className="authCard authChecking"><div className="authBrand"><span><Wifi size={24} /></span><div><b>KYZ<span>WIFI</span></b><small>MANAGER PRO</small></div></div><p>Memeriksa sesi admin…</p></div></main>;
   }
@@ -489,6 +498,7 @@ export default function Home() {
           <button className="primaryBtn authSubmit" type="submit" disabled={!keyDraft.trim() || loading}>
             {loading ? 'Menghubungkan…' : 'Connect securely'} <ChevronRight size={16} />
           </button>
+          <a className="panelLink" href="/connect" style={{ justifyContent: 'center', marginTop: 16 }}><Smartphone size={14} /> Connect Device dengan kode pairing</a>
           <p className="authFoot"><LockKeyhole size={13} /> Secret hanya disimpan sementara di memori halaman ini.</p>
         </form>
       </main>
@@ -518,6 +528,7 @@ export default function Home() {
             {label === 'Security' && pendingCount > 0 && <em>{pendingCount}</em>}
           </button>
         ))}
+        <a className="navItem" href="/connect" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Wifi size={18} />Connect Device</a>
         <div className="sideBottom">
           <div className="agentCard">
             <div className="agentTop"><span className={`pulse ${onlineAgents ? 'pulseOnline' : ''}`} /> AGENT STATUS</div>
@@ -616,9 +627,9 @@ export default function Home() {
                 </div>
                 <div className="panel">
                   <div className="panelTitle"><h3><Smartphone size={18} /> Pairing device</h3><span className="muted">5 menit · sekali pakai</span></div>
-                  <p className="panelDescription">Buat kode dari server lalu masukkan di Android Agent yang mendukung endpoint pairing.</p>
+                  <p className="panelDescription">Buat kode, lalu buka halaman /connect di device yang mau dihubungkan dan masukkan kodenya.</p>
                   <button className="primaryBtn" onClick={createPairing} disabled={agentBusy}>{agentBusy ? 'Membuat kode…' : 'Generate pairing code'}</button>
-                  {pairCode && <div className="pairCode"><b>{pairCode}</b><small>Kode server · kedaluwarsa {formatDate(pairExpiresAt)}</small><button className="alarmTest" onClick={copyPairCode}>Salin kode</button></div>}
+                  {pairCode && <div className="pairCode"><b>{pairCode}</b><small>Kode server · kedaluwarsa {formatDate(pairExpiresAt)}</small><button className="alarmTest" onClick={copyPairCode}>Salin kode</button><button className="alarmTest" onClick={copyConnectLink}>Salin link connect</button></div>}
                   {agentNotice && <p className="inlineNotice" role="status">{agentNotice}</p>}
                 </div>
               </div>
@@ -778,7 +789,7 @@ function AgentList({ agents, busy, loading = false, onAction }: { agents: Agent[
     return <div className="emptyState"><div className="emptyStateIcon"><RefreshCw size={23} /></div><h3>Memuat agent</h3><p>Mengambil daftar agent dari Supabase…</p></div>;
   }
   if (agents.length === 0) {
-    return <div className="emptyState"><div className="emptyStateIcon"><Cpu size={23} /></div><h3>Belum ada Android Agent</h3><p>Generate pairing code, lalu pasangkan dari aplikasi Android Agent. Setelah proses redeem berhasil, perangkat akan muncul di sini.</p></div>;
+    return <div className="emptyState"><div className="emptyStateIcon"><Cpu size={23} /></div><h3>Belum ada device terhubung</h3><p>Generate pairing code, lalu masukkan di halaman /connect pada device. Setelah berhasil, perangkat akan muncul di sini.</p></div>;
   }
   return (
     <div className="deviceTable">
